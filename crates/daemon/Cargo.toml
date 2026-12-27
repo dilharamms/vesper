@@ -1,0 +1,20 @@
+[package]
+name = "vesper-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+vesper-domain = { workspace = true }
+vesper-engine-chromium = { workspace = true }
+vesper-engine-gecko = { workspace = true }
+vesper-netguard = { workspace = true }
+vesper-storage = { workspace = true }

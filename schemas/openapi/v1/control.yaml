@@ -1,0 +1,272 @@
+openapi: 3.1.0
+info:
+  title: Vesper Dual-Engine Browser Control Plane API
+  version: 1.0.0
+  description: Deterministic control plane for managing browser profiles, encrypted vault secrets, proxy leases, snapshots, and dual-engine sessions.
+servers:
+  - url: http://127.0.0.1:7788
+paths:
+  /v1/health:
+    get:
+      operationId: healthCheck
+      summary: Control plane health and readiness status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, enum: [ok, degraded] }
+                  version: { type: string }
+
+  /v1/profiles:
+    get:
+      operationId: listProfiles
+      summary: List all profiles
+      responses:
+        "200":
+          description: Profile list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProfileRecord"
+    post:
+      operationId: createProfile
+      summary: Create a new constraint-validated profile
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProfileRequest"
+      responses:
+        "201":
+          description: Profile created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileRecord"
+        "422":
+          description: Persona constraint or policy violation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/profiles/{profile_id}:
+    get:
+      operationId: getProfile
+      summary: Get a single profile by UUIDv7
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+      responses:
+        "200":
+          description: Profile record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileRecord"
+        "404":
+          description: Profile not found
+    delete:
+      operationId: deleteProfile
+      summary: Delete a stopped or faulted profile
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+      responses:
+        "204":
+          description: Deleted
+
+  /v1/sessions/acquire:
+    post:
+      operationId: acquireSession
+      summary: Acquire a fail-closed browser session lease
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcquireSessionRequest"
+      responses:
+        "201":
+          description: Session acquired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionLease"
+
+  /v1/sessions/{session_id}/release:
+    post:
+      operationId: releaseSession
+      summary: Gracefully drain, snapshot, and release a browser session
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Session released
+
+  /v1/snapshots:
+    post:
+      operationId: createSnapshot
+      summary: Create an atomic SHA-256 verified profile snapshot
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSnapshotRequest"
+      responses:
+        "201":
+          description: Snapshot created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnapshotManifest"
+
+components:
+  parameters:
+    ProfileId:
+      name: profile_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+
+  schemas:
+    EngineFamily:
+      type: string
+      enum: [chromium, gecko]
+
+    OsFamily:
+      type: string
+      enum: [windows, macos, linux]
+
+    ProfileState:
+      type: string
+      enum:
+        - created
+        - validating_proxy
+        - provisioning_storage
+        - ready
+        - running
+        - draining
+        - snapshotting
+        - stopped
+        - faulted
+
+    SnapshotMode:
+      type: string
+      enum:
+        - persist
+        - ephemeral
+        - reset_to_clean_baseline
+
+    ProxyGeo:
+      type: object
+      required: [country_code, expected_timezone, expected_locale, expected_accept_language]
+      properties:
+        country_code: { type: string, minLength: 2, maxLength: 2 }
+        region: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        expected_timezone: { type: string }
+        expected_locale: { type: string }
+        expected_accept_language: { type: string }
+
+    CreateProfileRequest:
+      type: object
+      required: [name, engine_family, os_family]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        engine_family: { $ref: "#/components/schemas/EngineFamily" }
+        os_family: { $ref: "#/components/schemas/OsFamily" }
+        persona_seed: { type: ["integer", "null"], minimum: 0 }
+        proxy_geo: { $ref: "#/components/schemas/ProxyGeo" }
+
+    ProfileRecord:
+      type: object
+      required: [profile_id, name, schema_version, engine_family, state, persona_seed, persona_hash, persona, created_at, updated_at]
+      properties:
+        profile_id: { type: string, format: uuid }
+        name: { type: string }
+        schema_version: { type: integer, const: 1 }
+        engine_family: { $ref: "#/components/schemas/EngineFamily" }
+        state: { $ref: "#/components/schemas/ProfileState" }
+        persona_seed: { type: integer }
+        persona_hash: { type: string }
+        persona: { type: object }
+        proxy_geo: { $ref: "#/components/schemas/ProxyGeo" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AcquireSessionRequest:
+      type: object
+      required: [profile_id]
+      properties:
+        profile_id: { type: string, format: uuid }
+        ttl_seconds: { type: integer, minimum: 30, maximum: 86400, default: 600 }
+        snapshot_mode: { $ref: "#/components/schemas/SnapshotMode" }
+
+    SessionLease:
+      type: object
+      required: [session_id, profile_id, engine_family, state, driver_endpoint, expires_at]
+      properties:
+        session_id: { type: string, format: uuid }
+        profile_id: { type: string, format: uuid }
+        engine_family: { $ref: "#/components/schemas/EngineFamily" }
+        state: { $ref: "#/components/schemas/ProfileState" }
+        driver_endpoint: { type: string }
+        expires_at: { type: string, format: date-time }
+
+    CreateSnapshotRequest:
+      type: object
+      required: [profile_id, mode]
+      properties:
+        profile_id: { type: string, format: uuid }
+        mode: { $ref: "#/components/schemas/SnapshotMode" }
+
+    SnapshotManifest:
+      type: object
+      required: [snapshot_id, profile_id, mode, manifest_sha256, file_count, total_bytes, created_at]
+      properties:
+        snapshot_id: { type: string, format: uuid }
+        profile_id: { type: string, format: uuid }
+        mode: { $ref: "#/components/schemas/SnapshotMode" }
+        manifest_sha256: { type: string }
+        file_count: { type: integer }
+        total_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        violations:
+          type: array
+          items: { type: string }

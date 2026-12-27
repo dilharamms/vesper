@@ -1,0 +1,61 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/domain",
+    "crates/storage",
+    "crates/netguard",
+    "crates/engine-chromium",
+    "crates/engine-gecko",
+    "crates/daemon",
+    "crates/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Vesper Engineering"]
+rust-version = "1.78"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[workspace.dependencies]
+# Internal crates
+vesper-domain = { path = "crates/domain" }
+vesper-storage = { path = "crates/storage" }
+vesper-netguard = { path = "crates/netguard" }
+vesper-engine-chromium = { path = "crates/engine-chromium" }
+vesper-engine-gecko = { path = "crates/engine-gecko" }
+
+# Core utilities
+anyhow = "1.0"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+hex = "0.4"
+rand = "0.8"
+rand_chacha = "0.3"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+uuid = { version = "1.11", features = ["v7", "serde"] }
+zeroize = { version = "1.8", features = ["derive"] }
+
+# Cryptography & Storage
+aes-gcm = "0.10"
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+# Testing
+proptest = "1.5"
+tempfile = "3.13"

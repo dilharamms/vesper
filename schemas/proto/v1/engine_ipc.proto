@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package vesper.control.v1;
+
+enum EngineFamily {
+  ENGINE_FAMILY_UNSPECIFIED = 0;
+  ENGINE_FAMILY_CHROMIUM = 1;
+  ENGINE_FAMILY_GECKO = 2;
+}
+
+enum ProfileState {
+  PROFILE_STATE_UNSPECIFIED = 0;
+  PROFILE_STATE_CREATED = 1;
+  PROFILE_STATE_VALIDATING_PROXY = 2;
+  PROFILE_STATE_PROVISIONING_STORAGE = 3;
+  PROFILE_STATE_READY = 4;
+  PROFILE_STATE_RUNNING = 5;
+  PROFILE_STATE_DRAINING = 6;
+  PROFILE_STATE_SNAPSHOTTING = 7;
+  PROFILE_STATE_STOPPED = 8;
+  PROFILE_STATE_FAULTED = 9;
+}
+
+enum SnapshotMode {
+  SNAPSHOT_MODE_UNSPECIFIED = 0;
+  SNAPSHOT_MODE_PERSIST = 1;
+  SNAPSHOT_MODE_EPHEMERAL = 2;
+  SNAPSHOT_MODE_RESET_TO_CLEAN_BASELINE = 3;
+}
+
+message AcquireSessionRequest {
+  string profile_id = 1;
+  uint32 ttl_seconds = 2;
+  SnapshotMode snapshot_mode = 3;
+  string idempotency_key = 4;
+}
+
+message SessionLeaseResponse {
+  string session_id = 1;
+  string profile_id = 2;
+  EngineFamily engine_family = 3;
+  ProfileState state = 4;
+  string driver_endpoint = 5;
+  string expires_at_rfc3339 = 6;
+  string persona_hash = 7;
+}
+
+message HeartbeatRequest {
+  string session_id = 1;
+}
+
+message HeartbeatResponse {
+  string session_id = 1;
+  bool healthy = 2;
+  string extended_expires_at_rfc3339 = 3;
+}
+
+message ReleaseSessionRequest {
+  string session_id = 1;
+  SnapshotMode snapshot_mode = 2;
+}
+
+message ReleaseSessionResponse {
+  string session_id = 1;
+  ProfileState final_state = 2;
+  string snapshot_id = 3;
+  string manifest_sha256 = 4;
+}
+
+service EngineControlService {
+  rpc AcquireSession(AcquireSessionRequest) returns (SessionLeaseResponse);
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  rpc ReleaseSession(ReleaseSessionRequest) returns (ReleaseSessionResponse);
+}

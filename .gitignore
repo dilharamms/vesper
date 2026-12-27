@@ -1,0 +1,31 @@
+# Build & package artifacts
+/target
+Cargo.lock
+*.rs.bk
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+dist/
+build/
+
+# Local runtime state & secrets
+.vesper/
+*.db
+*.db-shm
+*.db-wal
+*.key
+.env
+.env.*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
